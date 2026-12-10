@@ -34,7 +34,26 @@ export class AnthropicTurnDriver implements AgentTurnDriver {
     const tools = request.tools.map(toAnthropicTool);
     const prompt = JSON.stringify(request.message.payload);
     const messages: Array<Record<string, unknown>> = [{ role: "user", content: prompt }];
-    let pendingCallId: string | undefined;
+    // A reply may ask for several tools at once. The loop takes one call per
+    // decision, so every `tool_use` block the model sent waits here and is
+    // returned on its own turn of the loop; the reply's text blocks are already
+    // in `messages`, so nothing the model said is dropped either.
+    const pending: Array<{ id: string; name: string; input: JsonObject }> = [];
+    // What those calls answered, held until the last one is done. The API takes
+    // the results of one reply in a single user turn, and a `tool_use` left
+    // without its `tool_result` is a 400 on the next request.
+    const results: Array<Record<string, unknown>> = [];
+
+    const decide = (use: { id: string; name: string; input: JsonObject }): AgentTurnDecision => ({
+      type: "tool_call",
+      call: {
+        id: use.id,
+        tool: use.name,
+        arguments: use.input,
+        traceId: request.context.traceId,
+        requestedAt: new Date().toISOString(),
+      },
+    });
 
     return {
       // What the model is told before it answers, hashed in the shape every
@@ -44,19 +63,25 @@ export class AnthropicTurnDriver implements AgentTurnDriver {
       promptHash: await hashJson({ instructions: SYSTEM, prompt }),
       next: async (input: AgentTurnInput, signal: AbortSignal): Promise<AgentTurnDecision> => {
         if (input.type === "tool_result") {
-          messages.push({
-            role: "user",
-            content: [
-              {
-                type: "tool_result",
-                tool_use_id: pendingCallId,
-                is_error: input.result.status !== "succeeded",
-                content: JSON.stringify(
-                  input.result.status === "succeeded" ? input.result.output : input.result.error,
-                ),
-              },
-            ],
+          results.push({
+            type: "tool_result",
+            tool_use_id: input.result.callId,
+            is_error: input.result.status !== "succeeded",
+            content: JSON.stringify(
+              input.result.status === "succeeded" ? input.result.output : input.result.error,
+            ),
           });
+          // The rest of the reply's calls are still owed their own decision,
+          // each authorized through the envelope exactly as the first was.
+          const queued = pending.shift();
+          if (queued !== undefined) {
+            return decide(queued);
+          }
+        }
+        if (results.length > 0) {
+          // Every call this reply asked for is answered, so the results go
+          // back together, in the order the model asked for them.
+          messages.push({ role: "user", content: results.splice(0, results.length) });
         }
 
         const response = await fetch(
@@ -80,9 +105,16 @@ export class AnthropicTurnDriver implements AgentTurnDriver {
         );
 
         if (!response.ok) {
+          // The provider's own words: a 400 says which tool_use had no
+          // tool_result, and `HTTP 400` alone says nothing at all.
+          const detail = await response.text().catch(() => "");
           return {
             type: "fail",
-            error: { code: "model_error", message: `HTTP ${response.status}` },
+            error: {
+              code: "model_error",
+              message:
+                detail === "" ? `HTTP ${response.status}` : `HTTP ${response.status}: ${detail}`,
+            },
           };
         }
 
@@ -97,19 +129,15 @@ export class AnthropicTurnDriver implements AgentTurnDriver {
         };
         messages.push({ role: "assistant", content: payload.content });
 
-        const use = payload.content.find((block) => block.type === "tool_use");
-        if (use?.name !== undefined) {
-          pendingCallId = use.id;
-          return {
-            type: "tool_call",
-            call: {
-              id: use.id ?? randomUUID(),
-              tool: use.name,
-              arguments: use.input ?? {},
-              traceId: request.context.traceId,
-              requestedAt: new Date().toISOString(),
-            },
-          };
+        const uses = payload.content.filter((block) => block.type === "tool_use");
+        for (const use of uses) {
+          if (use.name !== undefined) {
+            pending.push({ id: use.id ?? randomUUID(), name: use.name, input: use.input ?? {} });
+          }
+        }
+        const queued = pending.shift();
+        if (queued !== undefined) {
+          return decide(queued);
         }
 
         const text = payload.content
