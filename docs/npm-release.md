@@ -43,7 +43,7 @@ because npm trusted publishers can only be attached after each package exists.
 What it needed still holds for any manual publication: an npm account with 2FA
 that holds publish access in the `aicoo` organization, the release metadata and
 workflow merged to `main`, and the license and security-reporting contact
-(Apache-2.0 and `founders@aicoo.io`) approved.
+(Apache-2.0 and `support@systemind.io`) approved.
 
 ## Trusted publishing
 
