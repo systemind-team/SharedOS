@@ -38,4 +38,4 @@ SharedOS is currently a `1.0.0` preview. Production hosts must provide trusted
 identity and grant resolution, durable replay protection, provider isolation,
 and durable audit storage.
 
-Security reports: founders@aicoo.io
+Security reports: support@systemind.io

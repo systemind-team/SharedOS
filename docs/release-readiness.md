@@ -18,7 +18,7 @@ Prerelease packages use the `next` dist-tag.
 
 Completed distribution gates: Apache-2.0 is present in every package archive,
 the package set is fixed, dependency-ordered, and package-linted, prereleases
-cannot become `latest` accidentally, and `founders@aicoo.io` is the private
+cannot become `latest` accidentally, and `support@systemind.io` is the private
 vulnerability-reporting contact.
 
 ## Production security gates

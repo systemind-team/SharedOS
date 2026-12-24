@@ -23,7 +23,7 @@ release.
 
 Please do not open a public issue for a suspected vulnerability.
 
-Email [founders@aicoo.io](mailto:founders@aicoo.io) with the subject
+Email [support@systemind.io](mailto:support@systemind.io) with the subject
 `SharedOS security report` to request a dedicated secure thread. Include:
 
 - the affected package, version or commit;
