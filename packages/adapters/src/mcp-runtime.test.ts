@@ -508,6 +508,16 @@ describe("a harness connected over MCP toolshare", () => {
       }),
     ).rejects.toThrow();
   }, 30_000);
+
+  it("leaves no port open when its workspace cannot be made", async () => {
+    const listening = () =>
+      process.getActiveResourcesInfo().filter((kind) => kind === "TCPServerWrap").length;
+    const before = listening();
+    const turn = await runTurn([], { workspaceRoot: join("/nowhere", "at-all") });
+
+    expect(turn.status).toBe("failed");
+    expect(listening()).toBe(before);
+  });
 });
 
 /**

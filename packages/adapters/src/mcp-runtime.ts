@@ -291,6 +291,8 @@ export function createMcpHarnessRuntime(
         ...(instructions === undefined ? {} : { instructions }),
       });
 
+      // Made before the port is bound: if it cannot be, nothing is left listening.
+      const workspace = await mkdtemp(join(options.workspaceRoot ?? tmpdir(), `sharedos-mcp-`));
       const http = await createStreamableHttpMcpServer({
         server,
         ...(options.onDiagnostic === undefined
@@ -306,7 +308,6 @@ export function createMcpHarnessRuntime(
         ...(options.token === undefined ? {} : { token: options.token }),
       };
 
-      const workspace = await mkdtemp(join(options.workspaceRoot ?? tmpdir(), `sharedos-mcp-`));
       try {
         const configPaths: Record<string, string> = {};
         for (const file of spec.configFiles?.(connection) ?? []) {
@@ -348,8 +349,7 @@ export function createMcpHarnessRuntime(
         // port is, so a harness still mid-call is refused by a closed bridge
         // rather than by a connection that vanished.
         bridge.close();
-        await http.close();
-        await rm(workspace, { recursive: true, force: true });
+        await Promise.allSettled([http.close(), rm(workspace, { recursive: true, force: true })]);
       }
     },
   };
