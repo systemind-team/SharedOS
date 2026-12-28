@@ -87,6 +87,8 @@ export async function serveMcpOverStdio(
     const finish = (): void => resolve();
     lines.once("close", finish);
     controller.signal.addEventListener("abort", finish, { once: true });
+    // A signal aborted before now has fired its event already.
+    if (controller.signal.aborted) finish();
   });
 
   await queue;
