@@ -287,6 +287,15 @@ class ModelSession implements AgentTurnSession {
           this.#metadata(),
         );
       }
+      if (reply.finishReason === "content_filter" || reply.finishReason === "error") {
+        // Stopped by the provider too. These two are named, rather than all but
+        // "stop", because gateways have their own words for an ordinary ending.
+        return failed(
+          "model_output_stopped",
+          `The provider stopped the model's reply before it finished deciding (${reply.finishReason}).`,
+          this.#metadata(),
+        );
+      }
 
       this.#messages.push({
         role: "assistant",
