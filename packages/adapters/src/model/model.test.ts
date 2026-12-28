@@ -825,6 +825,17 @@ describe("a model driving a SharedOS turn", () => {
     expect(client.seen).toHaveLength(1);
   });
 
+  it.each([
+    ["content_filter", "failed"],
+    ["error", "failed"],
+    ["end_turn", "succeeded"],
+  ])("a reply the provider ends with %s has %s", async (finishReason, status) => {
+    const client = scriptedClient([{ text: "partial", toolCalls: [], finishReason }]);
+    const { result } = await runWith(client);
+
+    expect(result.status).toBe(status);
+  });
+
   it("records why the model stopped and what the provider billed for the turn", async () => {
     const client = scriptedClient([
       {

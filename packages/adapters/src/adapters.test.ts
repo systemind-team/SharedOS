@@ -1224,7 +1224,7 @@ describe("the DeepSeek Harness protocol", () => {
     expect(
       deepseekProtocol.interpret(event("turn/end", { reason: { kind: "completed" } })),
     ).toEqual([{ type: "complete" }]);
-    for (const kind of ["aborted", "blocked", "error", "max-tokens", "interrupted"]) {
+    for (const kind of ["aborted", "blocked", "error", "max-tokens", "interrupted", "max-steps"]) {
       expect(deepseekProtocol.interpret(event("turn/end", { reason: { kind } }))[0]).toMatchObject({
         type: "failed",
       });
