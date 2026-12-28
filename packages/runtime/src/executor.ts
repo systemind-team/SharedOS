@@ -457,8 +457,9 @@ export class SharedOSExecutor implements TurnExecutionPort {
         watchAudit(this.#kernel.listTools(executionContext, { signal: abort.signal })),
         abort.signal,
       );
-      const requestedNames = new Set(request.tools.map(({ name }) => name));
-      const effectiveTools = allowedTools.filter(({ name }) => requestedNames.has(name));
+      // A request that names no list takes all the lease allows.
+      const requestedNames = request.tools && new Set(request.tools.map(({ name }) => name));
+      const effectiveTools = allowedTools.filter(({ name }) => requestedNames?.has(name) ?? true);
       const effectiveToolNames = new Set(effectiveTools.map(({ name }) => name));
       const repeatableToolNames = new Set(
         effectiveTools.filter(isSafeToRepeat).map(({ name }) => name),

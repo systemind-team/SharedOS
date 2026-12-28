@@ -417,6 +417,21 @@ describe("the standard composition", () => {
     expect(openedRequest?.context).not.toHaveProperty("enabledToolNamespaces");
   });
 
+  it("offers all the lease allows when the request names no tools, and none when it names none", async () => {
+    const offered: unknown[] = [];
+    const driver: AgentTurnDriver = {
+      open: async ({ tools }) => {
+        offered.push(tools);
+        return { next: async () => ({ type: "complete" as const, output: null }) };
+      },
+    };
+    const { tools: _named, ...unnamed } = request();
+    await turnExecutor(kernel(), driver).execute(unnamed);
+    await turnExecutor(kernel(), driver).execute({ ...unnamed, tools: [] });
+
+    expect(offered).toEqual([[tool], []]);
+  });
+
   it("feeds permission-checked tool results back into the driver", async () => {
     const denied: ToolResult = {
       callId: "call-1",
